@@ -29,8 +29,6 @@ section{height:100vh;height:100svh}
 .texto a{pointer-events:auto;display:inline-block;margin-top:18px;padding:12px 24px;border:1px solid currentColor;border-radius:99px;color:inherit;text-decoration:none;font-size:11px;font-weight:600;letter-spacing:.22em;text-transform:uppercase}
 .gesto{position:fixed;left:0;right:0;bottom:22px;z-index:5;text-align:center;font-size:10px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;pointer-events:none}
 .gesto span{opacity:.55}
-.gesto button{pointer-events:auto;font:inherit;letter-spacing:inherit;text-transform:inherit;color:#c8ff00;background:none;border:0;padding:4px 0 4px 10px;cursor:pointer}
-.claro .gesto button{color:#4f6600}
 .pontos{position:fixed;right:10px;top:50%;transform:translateY(-50%);z-index:5;display:flex;flex-direction:column;gap:4px}
 .pontos button{width:18px;height:18px;border:0;background:none;padding:0;cursor:pointer;color:inherit}
 .pontos button::after{content:"";display:block;width:5px;height:5px;margin:auto;border-radius:50%;background:currentColor;opacity:.3;transition:.3s}
@@ -45,7 +43,7 @@ section{height:100vh;height:100svh}
 <header class="cab"><a href="https://www.instagram.com/radweb_/" target="_blank" rel="noopener"><img src="marca.png" alt="">@radweb_</a><span class="nome">Partículas</span></header>
 <main></main>
 <div class="texto"><h2></h2><a href="https://www.instagram.com/radweb_/" target="_blank" rel="noopener">Chamar no Instagram</a></div>
-<div class="gesto"><span>Role e toque</span> <button>Redemoinho ›</button></div>
+<div class="gesto"><span>Role e toque</span></div>
 <div class="pontos"></div>
 <script src="rio.js"></script>
 <script type="module">
@@ -212,8 +210,6 @@ main.innerHTML = `<section style="height:${TELAS * 100}vh;height:${TELAS * 100}s
 const altura = () => main.firstChild.offsetHeight / TELAS;
 const marcas = document.querySelector('.pontos');
 CENAS.forEach((c, k) => { const b = document.createElement('button'); b.setAttribute('aria-label', 'Parte ' + (k + 1)); b.onclick = () => scrollTo({ top: INI[k] * altura(), behavior: 'smooth' }); marcas.append(b); });
-const EFEITOS = ['Redemoinho', 'Ondas', 'Ímã', 'Empurrar'], botao = document.querySelector('.gesto button');
-botao.onclick = () => { uni.uModo.value = (uni.uModo.value + 1) % EFEITOS.length; botao.textContent = EFEITOS[uni.uModo.value] + ' ›'; };
 const rio = criarRio(document.getElementById('rio')), telaRio = document.getElementById('rio');
 let dedo = null, amostrado = false;
 function amostrar() {
