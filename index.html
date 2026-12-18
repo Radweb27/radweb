@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Partículas · @radweb_</title>
+<meta name="description" content="Role a tela e veja as partículas mudarem de forma. Toque para mexer.">
+<meta property="og:title" content="Partículas · @radweb_">
+<meta property="og:description" content="Role a tela e veja as partículas mudarem de forma.">
+<meta property="og:image" content="https://radweb27.github.io/radweb/capa.jpg">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#07080a">
+<link rel="icon" href="marca.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#07080a;color:#fff;font-family:Manrope,system-ui,sans-serif;transition:color .4s}
+body.claro{color:#17181c}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:pan-y}
+section{height:100vh;height:100svh}
+#rio{z-index:1;pointer-events:none}
+.cab{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;justify-content:space-between;align-items:center;padding:18px 20px;pointer-events:none}
+.cab a{pointer-events:auto;display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;font-size:13px;font-weight:500;letter-spacing:.08em}
+.cab img{width:28px;height:28px;border-radius:50%}
+.cab a.todos{font-size:10px;font-weight:600;letter-spacing:.24em;text-transform:uppercase;opacity:.6}
+.texto{position:fixed;left:0;right:0;bottom:78px;z-index:4;text-align:center;padding:0 24px;pointer-events:none}
+.texto h2{margin:0;font-weight:300;font-size:clamp(26px,4.2vw,46px);line-height:1.15;letter-spacing:-.01em;text-shadow:0 0 18px #000a}
+.claro .texto h2{text-shadow:0 0 18px #f3efe8}
+.texto a{pointer-events:auto;display:inline-block;margin-top:18px;padding:12px 24px;border:1px solid currentColor;border-radius:99px;color:inherit;text-decoration:none;font-size:11px;font-weight:600;letter-spacing:.22em;text-transform:uppercase}
+.gesto{position:fixed;left:0;right:0;bottom:22px;z-index:5;text-align:center;font-size:10px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;pointer-events:none}
+.gesto span{opacity:.55}
+.gesto button{pointer-events:auto;font:inherit;letter-spacing:inherit;text-transform:inherit;color:#c8ff00;background:none;border:0;padding:4px 0 4px 10px;cursor:pointer}
+.claro .gesto button{color:#4f6600}
+.pontos{position:fixed;right:10px;top:50%;transform:translateY(-50%);z-index:5;display:flex;flex-direction:column;gap:4px}
+.pontos button{width:18px;height:18px;border:0;background:none;padding:0;cursor:pointer;color:inherit}
+.pontos button::after{content:"";display:block;width:5px;height:5px;margin:auto;border-radius:50%;background:currentColor;opacity:.3;transition:.3s}
+.pontos button.on::after{opacity:1;transform:scale(1.5)}
+@media (max-height:500px){.texto{bottom:42px;padding:0 48px}.texto h2{font-size:22px}.texto a{margin-top:8px;padding:8px 18px}.gesto{bottom:12px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<canvas id="rio"></canvas>
+<header class="cab"><a href="https://www.instagram.com/radweb_/" target="_blank" rel="noopener"><img src="marca.png" alt="">@radweb_</a><a class="todos" href="efeitos.html">Todos os efeitos</a></header>
+<main></main>
+<div class="texto"><h2></h2><a href="https://www.instagram.com/radweb_/" target="_blank" rel="noopener">Chamar no Instagram</a></div>
+<div class="gesto"><span>Role e toque</span> <button>Redemoinho ›</button></div>
+<div class="pontos"></div>
+<script src="rio.js"></script>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+const CENAS = [['Tocou, a forma reage.', '#f3efe8', 1], ['Abra o site com movimento.', '#f3efe8', 1], ['Um convite para parar.', '#f3efe8', 1],
+  ['Única, como a sua digital.', '#f3efe8', 1], ['Sua marca em movimento.', '#f3efe8', 1]];
+const leve = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 700;
+const N = leve ? 70000 : 110000;
+let semente = 41; const rnd = () => (semente = (semente * 16807) % 2147483647) / 2147483647;
+const R = (a, b) => a + rnd() * (b - a), gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.283 * rnd());
+const cor = h => new THREE.Color(h);
+const degrade = (l, t) => { const k = Math.min(.999, Math.max(0, t)) * (l.length - 1), i = Math.floor(k); return l[i].clone().lerp(l[i + 1], k - i); };
+const P = CENAS.map(() => new Float32Array(N * 3)), C = CENAS.map(() => new Float32Array(N * 3)), aR = new Float32Array(N * 4);
+const poe = (k, i, x, y, z, c, f = 1) => { P[k].set([x, y, z], 3 * i); C[k].set([c.r * f, c.g * f, c.b * f], 3 * i); };
+for (let i = 0; i < 4 * N; i++) aR[i] = rnd();
+const img = new Image(); img.src = 'logo.png'; await img.decode();
+const LW = 420, LH = Math.round(LW * img.naturalHeight / img.naturalWidth), tl = document.createElement('canvas'); tl.width = LW; tl.height = LH;
+const gl = tl.getContext('2d', { willReadFrequently: true }); gl.drawImage(img, 0, 0, LW, LH);
+const al = gl.getImageData(0, 0, LW, LH).data, cheios = [];
+for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) if (al[(y * LW + x) * 4 + 3] > 140) cheios.push([x, y]);
+const areia = ['#e0a43a', '#d96a2b', '#b83a4b', '#6d2a66'].map(cor);
+const flores = ['#3f0f1c', '#7c2432', '#a8443f', '#bd6b5c', '#c98c78'].map(cor), PETALAS = 64;
+function flor(i) {
+  const f = i / N;
+  if (f < .07) { const fio = Math.floor(rnd() * 12); poe(1, i, 90, rnd(), (fio / 12 - .5) * 1.7 + gauss() * .012, cor('#8a6a5e'), .9); return; }
+  const n = Math.min(PETALAS - 1, Math.floor(Math.pow((f - .07) / .93, 1.0) * PETALAS)), u = Math.pow(rnd(), .72), borda = rnd() < .2, v = borda ? (rnd() < .5 ? -1 : 1) * R(.93, 1) : R(-1, 1);
+  const dentro = n / (PETALAS - 1), tom = degrade(flores, (1 - dentro) * .78 + u * .3 - .06);
+  const veia = Math.pow(Math.abs(Math.cos(v * 7.5)), 14) * .18 * u;
+  poe(1, i, n, u, v, tom, borda ? .55 : (.5 + .62 * u - veia) * (1 - .12 * Math.abs(v)));
+}
+const n0 = Math.floor(N * .62);
+for (let i = 0; i < N; i++) {
+  poe(0, i, 0, -30, 0, cor('#000000'));
+  flor(i);
+  const ey = 1 - 2 * (i + .5) / N, er = Math.sqrt(1 - ey * ey), ea = i * 2.39996323;
+  poe(2, i, Math.cos(ea) * er, ey, Math.sin(ea) * er, cor('#000000'));
+  for (;;) {
+    const x = R(-2.9, 2.9), y = R(-3.7, 3.7), borda = Math.hypot(x / 2.9, y / 3.7);
+    if (borda > 1 - .05 * Math.abs(Math.sin(x * 9 + y * 7))) continue;
+    const wx = x + .2 * Math.sin(y * 1.7 + 1) + .07 * Math.sin(y * 4.3), wy = y + .16 * Math.sin(x * 2.3) - .25;
+    const fase = Math.hypot(wx * 1.22, wy * (wy < 0 ? .72 : .95)) / .3 + Math.atan2(wy, wx) / 6.2832;
+    if (((fase % 1) + 1) % 1 > .5) continue;
+    if (Math.sin(x * 8.3 + y * 3.1) * Math.sin(y * 9.7 - x * 4.2) > .9) continue;
+    poe(3, i, x * .98, y * .98 + 1.6, R(-.05, .05), degrade(areia, (x + 3) / 6 * .55 + (3 - y) / 6 * .45 + gauss() * .04), 1.1);
+    break;
+  }
+  const [px, py] = cheios[Math.floor(rnd() * cheios.length)], lx = ((px + rnd()) / LW - .5) * 6.6, ly = -((py + rnd()) / LH - .5) * 6.6 * LH / LW;
+  poe(4, i, lx, ly + 1.7, R(-.15, .15), degrade(areia, (lx + 3.3) / 6.6 * .6 + (2.6 - ly) / 5 * .4 + gauss() * .05), 1.2);
+}
+const g = new THREE.BufferGeometry();
+g.setAttribute('position', new THREE.BufferAttribute(P[0], 3));
+for (let k = 1; k < CENAS.length; k++) g.setAttribute('p' + k, new THREE.BufferAttribute(P[k], 3));
+for (let k = 0; k < CENAS.length; k++) g.setAttribute('c' + k, new THREE.BufferAttribute(C[k], 3));
+g.setAttribute('aR', new THREE.BufferAttribute(aR, 4));
+const uni = { uT: { value: 0 }, uS: { value: 0 }, uPx: { value: 1 }, uClaro: { value: 0 }, uVento: { value: 0 }, uQueda: { value: 0 }, uChao: { value: -3.5 }, uModo: { value: 0 }, uM: { value: new THREE.Vector3(99, 99, 0) }, uBoom: { value: new THREE.Vector3(0, 0, -99) } };
+const mat = new THREE.ShaderMaterial({
+  uniforms: uni, transparent: true, depthTest: false, depthWrite: false,
+  blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  vertexShader: `
+    uniform float uT, uS, uPx, uModo, uVento, uQueda, uChao; uniform vec3 uM, uBoom;
+    attribute vec3 p1, p2, p3, p4, c0, c1, c2, c3, c4; attribute vec4 aR;
+    varying vec3 vC; varying float vA, vS;
+    void forma(int k, out vec3 p, out vec3 c, out float s, out float a, out float solido) {
+      solido = 0.;
+      if (k == 0) {
+        p = position + vec3(.012*sin(uT*2.+aR.x*30.), .012*cos(uT*1.7+aR.y*30.), 0.); c = c0; s = .05+.025*aR.z; a = .9; solido = .85;
+      } else if (k == 1) {
+        float tipo = floor(p1.x + .5), u = p1.y, v = p1.z; c = c1; a = .95; s = .042+.016*aR.z; solido = .93;
+        if (tipo > 80.) {
+          float x = mod(u*24. + uT*(1.8+aR.x*1.4), 24.) - 12.;
+          p = vec3(x, v*7.5 + sin(x*.45+uT*.8+v*9.)*.7 + 1.4, (aR.z-.5)*3.);
+          s = .022+.03*pow(aR.w,6.); a = (.06 + .5*uVento)*(1.-smoothstep(9.,12.,abs(x))); solido = 0.; return;
+        }
+        float t = tipo/63., ang = tipo*2.39996 + .03*sin(uT*.6);
+        float L = mix(3.75, .55, pow(t,.85)), W = mix(.95, .25, t);
+        float larg = W*pow(max(0., sin(3.14159*pow(u*.9+.08, .9))), .6);
+        float ao = mix(.45, .03, t) + u*L, lado = v*larg;
+        vec2 dir = vec2(cos(ang), sin(ang));
+        vec3 q = vec3(dir*ao + vec2(-dir.y, dir.x)*lado, t*1.3 + u*u*mix(.1,.75,t) + .18*v*v);
+        float t0 = .01 + t*.44 + .05*fract(tipo*.618);
+        float voo = clamp((uVento - t0)/.3, 0., 1.);
+        if (voo > 0.) {
+          vec3 centro = vec3(dir*(ao*0. + .3 + L*.55), t*1.3), rel = q - centro;
+          float giro = voo*4.5*(mod(tipo,2.) < .5 ? 1. : -1.), h = sin(voo*8.+tipo)*1.2*voo;
+          rel.xy = mat2(cos(giro), sin(giro), -sin(giro), cos(giro))*rel.xy;
+          rel.yz = mat2(cos(h), sin(h), -sin(h), cos(h))*rel.yz;
+          q = centro + rel + vec3(voo*voo*17. + voo*2., voo*(.6 + mod(tipo,4.)*.8) + sin(voo*7.+tipo)*.6, sin(voo*4.+tipo));
+          q += vec3(sin(aR.x*40.), cos(aR.y*40.), sin(aR.z*40.))*voo*voo*.55*aR.w;
+          a *= 1. - smoothstep(.62, 1., voo);
+        }
+        p = q*.97 + vec3(0., 1.6, 0.);
+      } else if (k == 2) {
+        vec3 n = p2; float t = uT*.7;
+        float h = sin(n.x*3.1+t)*sin(n.y*2.7-t*1.2)*sin(n.z*3.3+t*.8) + .5*sin(n.x*6.+n.y*5.-t*2.)*sin(n.z*7.+t*1.5);
+        float g = uT*.22; vec3 v = n*(2.85+h*1.);
+        p = vec3(v.x*cos(g)+v.z*sin(g), v.y + 1.4, -v.x*sin(g)+v.z*cos(g));
+        c = .5 + .5*cos(6.283*(vec3(.0,.33,.62) + (h*.6+n.y*.35+n.x*.15+uT*.05)*.75 + .15));
+        c *= .3 + .9*smoothstep(-.6,.9,h);
+        float nz = -n.x*sin(g)+n.z*cos(g), borda = pow(1.-abs(nz), 2.);
+        s = .03+.03*borda+.07*pow(aR.z,14.); a = .14+.45*borda;
+      } else if (k == 3) {
+        p = p3 + .008*vec3(sin(uT*2.+aR.x*40.), cos(uT*1.7+aR.y*40.), 0.); c = c3; s = .038+.022*pow(aR.w,4.); a = .8;
+      } else {
+        vec3 casa = p4; float h1 = fract(aR.y*13.1), h2 = fract(aR.z*17.3), h3 = fract(aR.x*23.7);
+        float cx = (h1+h2+h3-1.5)*3.2; vec3 chao = vec3(cx, uChao + h2*1.6*exp(-cx*cx/3.5), (h3-.5)*1.5);
+        float caiu = clamp(uQueda*2.4 - max(0., casa.y+1.2)*.2 - aR.x*.25, 0., 1.), q = caiu*caiu;
+        p = vec3(mix(casa.x, chao.x, caiu), mix(casa.y, chao.y, q), mix(casa.z, chao.z, caiu));
+        p += .012*vec3(sin(uT*2.+aR.x*40.), cos(uT*1.7+aR.y*40.), 0.)*(1.-caiu); c = c4; s = .034+.045*pow(aR.w,5.); a = .45;
+      }
+    }
+    void main(){
+      int k = int(min(floor(uS), 3.));
+      float f = smoothstep(.12, .88, uS - float(k));
+      float t = smoothstep(0., 1., clamp((f - aR.x*.35)/.65, 0., 1.));
+      vec3 p, q, c, c2b; float s, s2, a, a2, so, so2;
+      forma(k, p, c, s, a, so); forma(k + 1, q, c2b, s2, a2, so2);
+      p = mix(p, q, t); c = mix(c, c2b, t); s = mix(s, s2, t); a = mix(a, a2, t); so = mix(so, so2, t);
+      float voo = sin(t*3.14159);
+      p += vec3(sin(aR.y*40.+uT), cos(aR.z*40.+uT*.8), sin(aR.x*40.))*voo*1.3;
+      float nasce = smoothstep(0., 2.4, uT - aR.x*.8);
+      p += (1.-nasce)*vec3(sin(aR.y*30.), cos(aR.z*30.), 0.)*9.;
+      vec2 d = p.xy - uM.xy; float r = length(d); vec2 n = d/(r+1e-4); float z = fract(sin(aR.x*91.7)*437.5); vec3 desl = vec3(0.);
+      if (uModo < .5) { float m = exp(-r*r*.55), g = m*(1.+z*.4); vec2 rd = mat2(cos(g), sin(g), -sin(g), cos(g))*d; desl = vec3(rd - d, m*(z-.3)*.8); }
+      else if (uModo < 1.5) { float o = sin(r*5.-uT*6.)*exp(-r*.7); desl = vec3(n*o*.28, o*.7); }
+      else if (uModo < 2.5) { float m = exp(-r*r*.3); desl = vec3(-d*m*(.35+.4*z), m*.7); }
+      else { float m = exp(-r*r*.8); desl = vec3(n*m*(.3+1.1*z*z), m*z); }
+      vec2 e = p.xy - uBoom.xy; float idade = uT - uBoom.z;
+      if (idade >= 0. && idade < 1.8) { float re = length(e); float anel = exp(-pow(re-idade*5., 2.)*1.6)*(1.-idade/1.8); desl += vec3(e/(re+1e-4)*anel*.7, anel*(.5+z)); }
+      p += desl;
+      vec4 mv = modelViewMatrix*vec4(p,1.); gl_Position = projectionMatrix*mv;
+      gl_PointSize = max(1., s*uPx/-mv.z); vC = c; vA = a; vS = so;
+    }`,
+  fragmentShader: `uniform float uClaro; varying vec3 vC; varying float vA, vS;
+    void main(){ float d = length(gl_PointCoord-.5); float k = smoothstep(.5,.08,d); if(k<=0.) discard;
+      vec3 c = mix(vC, min(vC, vec3(1.))*.62, uClaro*(1.-vS));
+      float a = k*mix(vA, min(1., vA*2.3), uClaro);
+      gl_FragColor = vec4(c*a, a*max(uClaro, vS)); }`,
+});
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: false, preserveDrawingBuffer: false });
+const scene = new THREE.Scene(); scene.background = cor(CENAS[0][1]);
+const camera = new THREE.PerspectiveCamera(40, 1, .1, 300);
+const pontos = new THREE.Points(g, mat); pontos.frustumCulled = false; scene.add(pontos);
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), .3, .4, .45); composer.addPass(bloom);
+composer.addPass(new OutputPass());
+function ajustar() {
+  const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, leve ? 1.25 : 1.5);
+  renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); composer.setPixelRatio(dpr); composer.setSize(w, h);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  camera.position.set(0, .3, 20 * Math.max(1, .62 / camera.aspect)); camera.lookAt(0, 0, 0);
+  uni.uChao.value = w > h ? -1.7 : -3.5;
+  uni.uPx.value = h * dpr / (2 * Math.tan(THREE.MathUtils.degToRad(20)));
+}
+ajustar(); addEventListener('resize', ajustar);
+const main = document.querySelector('main'), h2 = document.querySelector('.texto h2'), chama = document.querySelector('.texto a'), texto = document.querySelector('.texto');
+const SEGURA = [2.8, 1.6, 0, 0, 1.6];
+const INI = SEGURA.map((_, k) => SEGURA.slice(0, k).reduce((a, b) => a + b + 1, 0)), TELAS = INI[INI.length - 1] + SEGURA[SEGURA.length - 1] + 1;
+main.innerHTML = `<section style="height:${TELAS * 100}vh;height:${TELAS * 100}svh"></section>`;
+const altura = () => main.firstChild.offsetHeight / TELAS;
+const marcas = document.querySelector('.pontos');
+CENAS.forEach((c, k) => { const b = document.createElement('button'); b.setAttribute('aria-label', 'Parte ' + (k + 1)); b.onclick = () => scrollTo({ top: INI[k] * altura(), behavior: 'smooth' }); marcas.append(b); });
+const EFEITOS = ['Redemoinho', 'Ondas', 'Ímã', 'Empurrar'], botao = document.querySelector('.gesto button');
+botao.onclick = () => { uni.uModo.value = (uni.uModo.value + 1) % EFEITOS.length; botao.textContent = EFEITOS[uni.uModo.value] + ' ›'; };
+const rio = criarRio(document.getElementById('rio')), telaRio = document.getElementById('rio');
+let dedo = null, amostrado = false;
+function amostrar() {
+  const alto = 2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(20)), t = new THREE.Color();
+  rio.amostra(N, n0, (i, x, y, c) => { t.setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace); P[0][3 * i] = x; P[0][3 * i + 1] = y; P[0][3 * i + 2] = 0; C[0][3 * i] = t.r; C[0][3 * i + 1] = t.g; C[0][3 * i + 2] = t.b; }, alto);
+  g.attributes.position.needsUpdate = g.attributes.c0.needsUpdate = true; amostrado = true;
+}
+addEventListener('resize', () => { rio.ajusta(); amostrado = false; });
+const canvas = renderer.domElement, raio = new THREE.Raycaster(), plano = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), v2 = new THREE.Vector2();
+const aponta = e => { dedo = [e.clientX, e.clientY]; v2.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); raio.setFromCamera(v2, camera); raio.ray.intersectPlane(plano, uni.uM.value); };
+canvas.addEventListener('pointermove', aponta);
+canvas.addEventListener('pointerdown', e => { aponta(e); uni.uBoom.value.set(uni.uM.value.x, uni.uM.value.y, uni.uT.value); rio.toque(e.clientX, e.clientY, uni.uT.value); });
+const solta = e => { if (e.type === 'pointerleave' || e.pointerType === 'touch') { uni.uM.value.set(99, 99, 0); dedo = null; } };
+['pointerleave', 'pointerup', 'pointercancel'].forEach(n => canvas.addEventListener(n, solta));
+const fundos = CENAS.map(c => cor(c[1]));
+const inicio = performance.now(); let s = 0, rede = 0, antes = 0, vento = 0, queda = 0, mostrada = '';
+g.attributes.position.setUsage(THREE.DynamicDrawUsage);
+renderer.setAnimationLoop(() => {
+  const rolou = scrollY / (altura() || innerHeight);
+  let alvo = CENAS.length - 1;
+  for (let k = CENAS.length - 2; k >= 0; k--) if (rolou < INI[k + 1]) alvo = k + Math.max(0, rolou - INI[k] - SEGURA[k]);
+  s += (alvo - s) * .09; antes = rede;
+  rede += (Math.min(1, Math.max(0, rolou / (SEGURA[0] - .15))) - rede) * .09;
+  vento += (Math.min(1, Math.max(0, (rolou - INI[1]) / (SEGURA[1] + .35))) - vento) * .09;
+  queda += (Math.min(1, Math.max(0, (rolou - INI[4] - .2) / (SEGURA[4] - .3))) - queda) * .09;
+  const agora = (performance.now() - inicio) / 1000;
+  const some = 1 - Math.min(1, Math.max(0, (s - .02) / .24));
+  telaRio.style.opacity = some; telaRio.style.display = some > 0 ? '' : 'none';
+  if (some > 0) rio.desenha(rede, agora, dedo);
+  if (s > .004 && some > 0 && !amostrado) amostrar();
+  if (s < .002) amostrado = false;
+  const k = Math.min(Math.floor(s), CENAS.length - 2), x = Math.min(1, Math.max(0, (s - k - .12) / .76)), f = x * x * (3 - 2 * x);
+  const y = Math.min(1, Math.max(0, (f - .38) / .24)), h = y * y * (3 - 2 * y);
+  const claro = CENAS[k][2] + (CENAS[k + 1][2] - CENAS[k][2]) * h;
+  uni.uQueda.value = queda; uni.uVento.value = vento;
+  uni.uS.value = s; uni.uT.value = agora; uni.uClaro.value = claro;
+  scene.background.copy(fundos[k]).lerp(fundos[k + 1], h);
+  bloom.strength = .3 * (1 - claro); bloom.enabled = claro < .97;
+  document.body.classList.toggle('claro', claro > .5 && s > .12);
+  const perto = Math.round(s);
+  texto.style.opacity = Math.max(0, 1 - Math.abs(s - perto) * 3);
+  const frase = perto === 0 && rede < .8 ? 'Role para jogar a rede.' : CENAS[perto][0];
+  if (perto + frase !== mostrada) { mostrada = perto + frase; h2.textContent = frase; chama.style.display = perto === CENAS.length - 1 ? '' : 'none'; [...marcas.children].forEach((b, i) => b.classList.toggle('on', i === perto)); }
+  composer.render();
+});
+</script>
+</body>
+</html>

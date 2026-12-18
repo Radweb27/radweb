@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Partículas · @radweb_</title>
+<meta name="description" content="Partículas que se mexem com o mouse ou o dedo. Toque e veja.">
+<meta property="og:title" content="Partículas · @radweb_">
+<meta property="og:description" content="Efeitos de partículas para mexer com o mouse ou o dedo.">
+<meta property="og:image" content="https://radweb27.github.io/radweb/capa.jpg">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#07080a">
+<link rel="icon" href="marca.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;background:#07080a;overflow:hidden;font:600 14px system-ui,sans-serif}
+canvas{display:block;touch-action:none}
+.cab,.barra{position:fixed;left:0;right:0;z-index:5;font:500 11px Manrope,system-ui,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#fff;transition:opacity .4s;pointer-events:none}
+.cab{top:0;display:flex;justify-content:space-between;align-items:center;padding:18px 20px}
+.cab a{pointer-events:auto;display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;text-transform:none;letter-spacing:.08em;font-size:13px}
+.cab img{width:28px;height:28px;border-radius:50%}
+.cab span{color:#ffffff73;letter-spacing:.34em}
+.barra{bottom:0;padding:40px 0 12px;background:linear-gradient(transparent,#000000cc)}
+.gesto{text-align:center;color:#ffffff80;font-size:10px;margin-bottom:8px;padding:0 12px}
+.gesto button{pointer-events:auto;font:600 10px Manrope,system-ui,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#c8ff00;background:none;border:0;padding:4px 0 4px 10px;cursor:pointer}
+.barra nav{position:relative;pointer-events:auto;display:flex;gap:24px;overflow-x:auto;scrollbar-width:none;padding:0 20px;white-space:nowrap}
+.barra nav::-webkit-scrollbar{display:none}
+@media (max-width:700px){.barra nav{-webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}}
+.barra nav a:first-child{margin-left:auto}.barra nav a:last-child{margin-right:auto}
+.barra nav a{color:#ffffff80;text-decoration:none;padding:8px 0;border-bottom:1px solid transparent;transition:color .25s,border-color .25s}
+.barra nav a:hover{color:#fff}
+.barra nav a.on{color:#fff;border-bottom-color:#c8ff00}
+body.claro{background:#f3efe8}
+.claro .cab,.claro .barra{color:#17181c}
+.claro .cab span,.claro .gesto,.claro .barra nav a{color:#17181c8c}
+.claro .barra{background:linear-gradient(transparent,#f3efe8 55%)}
+.claro .barra nav a:hover,.claro .barra nav a.on{color:#17181c}
+.claro .barra nav a.on{border-bottom-color:#17181c}
+.claro .gesto button{color:#4f6600}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<header class="cab"><a href="https://www.instagram.com/radweb_/" target="_blank" rel="noopener"><img src="marca.png" alt="">@radweb_</a><span>Partículas</span></header>
+<footer class="barra"><div class="gesto"><span>Arraste</span> <button>Redemoinho ›</button></div><nav><a class="" data-k="inicio" href="index.html">Início</a><a class="" data-k="galaxia" href="efeitos.html?tipo=galaxia">Galáxia</a><a class="" data-k="seda" href="efeitos.html?tipo=seda">Seda</a><a class="on" data-k="mar" href="efeitos.html">Mar de pontos</a><a class="" data-k="esfera" href="efeitos.html?tipo=esfera">Esfera viva</a><a class="" data-k="fogos" href="efeitos.html?tipo=fogos">Fogos</a><a class="" data-k="areia" href="efeitos.html?tipo=areia">Areia</a></nav></footer>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+const Q = new URLSearchParams(location.search), TIPO = Q.get('tipo') || 'mar';
+const liga = k => { const n = document.querySelector('.barra nav'); n.querySelectorAll('a').forEach(a => a.classList.toggle('on', a.dataset.k === k)); const a = n.querySelector('.on'); if (a) n.scrollLeft = a.offsetLeft - (n.clientWidth - a.offsetWidth) / 2; };
+liga(TIPO);
+let semente = 41; const rnd = () => (semente = (semente * 16807) % 2147483647) / 2147483647;
+const R = (a, b) => a + rnd() * (b - a);
+const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.283 * rnd());
+const cor = h => new THREE.Color(h);
+const degrade = (lista, t) => { const k = Math.min(.999, Math.max(0, t)) * (lista.length - 1), i = Math.floor(k); return lista[i].clone().lerp(lista[i + 1], k - i); };
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: false });
+const scene = new THREE.Scene(); const CLARO = ['seda', 'esfera', 'areia'].includes(TIPO);
+scene.background = cor(CLARO ? '#f3efe8' : TIPO === 'galaxia' ? '#04061a' : '#07080a');
+document.body.classList.toggle('claro', CLARO);
+const camera = new THREE.PerspectiveCamera(40, 1, .1, 300); camera.position.set(0, 0, 20);
+const uni = { uT: { value: 0 }, uPx: { value: 1 }, uM: { value: new THREE.Vector3(99, 99, 0) }, uModo: { value: 0 }, uBoom: { value: new THREE.Vector3(0, 0, -99) } };
+const EFEITOS = ['Redemoinho', 'Ondas', 'Ímã', 'Empurrar'], botao = document.querySelector('.gesto button');
+if (['seda', 'fogos'].includes(TIPO)) { botao.remove(); document.querySelector('.gesto span').textContent = TIPO === 'fogos' ? 'Toque para soltar fogos' : 'Arraste para interagir'; }
+else botao.addEventListener('click', () => { uni.uModo.value = (uni.uModo.value + 1) % EFEITOS.length; botao.textContent = EFEITOS[uni.uModo.value] + ' ›'; });
+function material(corpo) {
+  return new THREE.ShaderMaterial({
+    uniforms: uni, transparent: true, depthWrite: false, blending: CLARO ? THREE.NormalBlending : THREE.AdditiveBlending,
+    vertexShader: `uniform float uT, uPx, uModo; uniform vec3 uM, uBoom; attribute vec3 cor; attribute vec4 aR; varying vec3 vC; varying float vA;
+      void main(){ vec3 p = position, c = cor; float a = 1., s = 1.; ${corpo}
+        vec4 mv = modelViewMatrix * vec4(p,1.); gl_Position = projectionMatrix * mv;
+        gl_PointSize = s * uPx / -mv.z; vC = c; vA = a; }`,
+    fragmentShader: `varying vec3 vC; varying float vA; void main(){ float d = length(gl_PointCoord-.5); float k = smoothstep(.5,.08,d); if(k<=0.) discard; gl_FragColor = ${CLARO ? 'vec4(min(vC, vec3(1.))*.62, min(1., k*vA*2.3))' : 'vec4(vC, k*vA)'}; }`,
+  });
+}
+function pontos(N, corpo, preenche) {
+  const pos = new Float32Array(N * 3), col = new Float32Array(N * 3), aR = new Float32Array(N * 4);
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j < 4; j++) aR[4 * i + j] = rnd();
+    const { p, c } = preenche(i); pos.set(p, 3 * i); col.set([c.r, c.g, c.b], 3 * i);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('cor', new THREE.BufferAttribute(col, 3)); g.setAttribute('aR', new THREE.BufferAttribute(aR, 4));
+  const o = new THREE.Points(g, material(corpo)); o.frustumCulled = false; scene.add(o);
+  return { o, g, pos, col };
+}
+const MOUSE = `{ vec4 w = modelMatrix*vec4(p,1.); vec3 desl = vec3(0.); vec2 d = w.xy - uM.xy; float r = length(d); vec2 n = d/(r+1e-4);
+  float q = fract(sin(aR.x*91.7)*437.5);
+  if (uModo < .5) { float f = exp(-r*r*.55), g = f*(1.0 + q*.4); vec2 rd = mat2(cos(g), sin(g), -sin(g), cos(g))*d; desl = vec3(rd - d, f*(q - .3)*.8); }
+  else if (uModo < 1.5) { float o = sin(r*5. - uT*6.)*exp(-r*.7); desl = vec3(n*o*.28, o*.7); }
+  else if (uModo < 2.5) { float f = exp(-r*r*.3); desl = vec3(-d*f*(.35 + .4*q), f*.7) + vec3(cos(uT*2. + aR.y*30.), sin(uT*2. + aR.z*30.), 0.)*f*.12; }
+  else { float f = exp(-r*r*.8); desl = vec3(n*f*(.3 + 1.1*q*q), f*q); }
+  vec2 e = w.xy - uBoom.xy; float idade = uT - uBoom.z;
+  if (idade >= 0. && idade < 1.8) { float re = length(e); float anel = exp(-pow(re - idade*5., 2.)*1.6)*(1. - idade/1.8); desl += vec3(e/(re+1e-4)*anel*.7, anel*(.5 + q)); }
+  c *= 1. + min(length(desl), 1.5)*.16;
+  p += inverse(mat3(modelMatrix))*desl; }`;
+function sedaClara() {
+  const F = 900, L = 30, P = new Float32Array(F * 2), vida = new Float32Array(F), tons = ['#0f7f86', '#2f4fb0', '#6d3fa8', '#b83a75', '#d07a2c'].map(cor);
+  const G = pontos(F * L, `float u = -p.z; p.z = 0.; s = .05*(1.-u*.75); a = .7*(1.-u);`, i => ({ p: [0, 0, -(i % L) / L], c: cor('#000000') }));
+  const nasce = i => {
+    const x = gauss() * 2.6, y = R(-7.5, 7.5); P[2 * i] = x; P[2 * i + 1] = y; vida[i] = R(2, 6);
+    const c = degrade(tons, (y + 7.5) / 15 * .8 + (x + 4) / 8 * .2);
+    for (let k = 0; k < L; k++) { const j = 3 * (i * L + k); G.pos[j] = x; G.pos[j + 1] = y; G.col.set([c.r * 1.3, c.g * 1.3, c.b * 1.3], j); }
+    G.g.attributes.cor.needsUpdate = true;
+  };
+  for (let i = 0; i < F; i++) nasce(i);
+  return {
+    bloom: [0, 0, 1],
+    passo: (t, dt) => {
+      if (!dt) dt = 1 / 30;
+      const M = uni.uM.value;
+      for (let i = 0; i < F; i++) {
+        let x = P[2 * i], y = P[2 * i + 1];
+        const a = .55 * x + .35 * t, b = .42 * y - .27 * t, c = .31 * (x + y) + .22 * t, d = .9 * x - .6 * y + .4 * t;
+        let vx = -Math.sin(a) * Math.sin(b) * 1.09 + Math.cos(c) * .74 - Math.cos(d) * .42;
+        let vy = -(Math.cos(a) * Math.cos(b) * 1.43 + Math.cos(c) * .74 + Math.cos(d) * .63);
+        const dx = x - M.x, dy = y - M.y, f = Math.exp(-(dx * dx + dy * dy) * .6) * 6; vx += -dy * f; vy += dx * f;
+        x += vx * dt; y += vy * dt;
+        if ((vida[i] -= dt) < 0 || Math.abs(y) > 8.5 || Math.abs(x) > 14) { nasce(i); continue; }
+        P[2 * i] = x; P[2 * i + 1] = y;
+        for (let k = L - 1; k > 0; k--) { const j = 3 * (i * L + k); G.pos[j] = G.pos[j - 3]; G.pos[j + 1] = G.pos[j - 2]; }
+        G.pos[3 * i * L] = x; G.pos[3 * i * L + 1] = y;
+      }
+      G.g.attributes.position.needsUpdate = true;
+    },
+  };
+}
+const TIPOS = {
+  galaxia() {
+    const tons = ['#ffe9b8', '#ff9a5a', '#ff4f9a', '#7a5cff', '#2fb6ff', '#8ff0ff'].map(cor);
+    const CAPA = Q.has('capa'), TOTAL = CAPA ? 460000 : 150000, MIOLO = Math.round(TOTAL * .173);
+    const G = pontos(TOTAL, `
+      float r = position.x, ang = position.y + uT*.9/(r*.55+1.);
+      float nasce = smoothstep(0., 3.2, uT - aR.x*.9);
+      p = vec3(cos(ang)*r*nasce, position.z*(1.+.25*sin(uT*1.3+aR.y*20.)), sin(ang)*r*nasce);
+      ${MOUSE}
+      s = (.028 + .1*pow(aR.z,7.)); a = .16 + .5*pow(aR.w,4.);
+      a *= .75 + .25*sin(uT*3.+aR.y*40.);`,
+      i => {
+        const nucleo = i < MIOLO, r = nucleo ? Math.abs(gauss()) * .55 : .35 + Math.pow(rnd(), .85) * 5.6;
+        const braco = (i % 4) * 1.5708, ang = nucleo ? rnd() * 6.283 : braco + r * .95 + gauss() * (.13 + .5 / (r + 1.2));
+        const alt = gauss() * (nucleo ? .28 : .1) * (1 - r / 8);
+        const c = degrade(tons, r / 5.6 + gauss() * .07); if (i % 97 === 0) c.set('#ffffff');
+        return { p: [r, ang, alt], c: c.multiplyScalar(nucleo ? (CLARO ? .8 : .22) : .85) };
+      });
+    G.o.rotation.set(1.02, 0, .62);
+    pontos(2500, `s = .02 + .05*aR.z; a = .25 + .35*sin(uT*(1.+aR.x*2.)+aR.y*30.);`, () => ({ p: [R(-16, 16), R(-12, 12), R(-14, -5)], c: cor('#cfe0ff') }));
+    if (CAPA) { G.o.position.y = -2.75; G.o.scale.setScalar(1.36); G.o.rotation.set(1.1, 0, .17); }
+    return { bloom: [CAPA ? .45 : .32, CAPA ? .5 : .35, .45], passo: t => { G.o.rotation.y = .08 * t; camera.position.set(0, 0, CAPA ? 20 : 22 - 3.5 * Math.min(1, t / 14)); } };
+  },
+  seda() {
+    if (CLARO) return sedaClara();
+    const N = 16000, P = new Float32Array(N * 2), vida = new Float32Array(N), tons = ['#1ee3cf', '#3d7bff', '#9b4dff', '#ff3d8b', '#ff8a3d', '#ffd84d'].map(cor);
+    const nasce = i => { P[2 * i] = gauss() * 2.4; P[2 * i + 1] = R(-7.5, 7.5); vida[i] = R(1.5, 5); };
+    const G = pontos(N, `s = .045 + .05*pow(aR.z,3.); a = .5;`, i => { nasce(i); const c = degrade(tons, (P[2 * i + 1] + 7.5) / 15 * .75 + (P[2 * i] + 4) / 8 * .25); G_cor = c; return { p: [P[2 * i], P[2 * i + 1], 0], c: c.multiplyScalar(.55) }; });
+    var G_cor;
+    const pinta = i => { const c = degrade(tons, (P[2 * i + 1] + 7.5) / 15 * .75 + (P[2 * i] + 4) / 8 * .25 + .05 * Math.sin(i)).multiplyScalar(.55); G.col.set([c.r, c.g, c.b], 3 * i); };
+    return {
+      bloom: [.28, .35, .35], rastro: .93,
+      passo: (t, dt) => {
+        const M = uni.uM.value;
+        for (let i = 0; i < N; i++) {
+          let x = P[2 * i], y = P[2 * i + 1];
+          const a = .55 * x + .35 * t, b = .42 * y - .27 * t, c = .31 * (x + y) + .22 * t, d = .9 * x - .6 * y + .4 * t;
+          let vx = -Math.sin(a) * Math.sin(b) * .42 * 2.6 + Math.cos(c) * .31 * 2.4 - Math.cos(d) * .6 * .7;
+          let vy = -(Math.cos(a) * Math.cos(b) * .55 * 2.6 + Math.cos(c) * .31 * 2.4 + Math.cos(d) * .9 * .7);
+          const dx = x - M.x, dy = y - M.y, f = Math.exp(-(dx * dx + dy * dy) * .6) * 6; vx += -dy * f; vy += dx * f;
+          x += vx * dt; y += vy * dt; P[2 * i] = x; P[2 * i + 1] = y;
+          if ((vida[i] -= dt) < 0 || Math.abs(y) > 8.5 || Math.abs(x) > 14) { nasce(i); G.pos[3 * i] = P[2 * i]; G.pos[3 * i + 1] = P[2 * i + 1]; pinta(i); continue; }
+          G.pos[3 * i] = x; G.pos[3 * i + 1] = y;
+        }
+        G.g.attributes.position.needsUpdate = true; G.g.attributes.cor.needsUpdate = true;
+      },
+    };
+  },
+  mar() {
+    const NX = 420, NZ = 420;
+    pontos(NX * NZ, `
+      float x = p.x, z = p.z;
+      float h = sin(x*.55 + uT*1.1)*.55 + sin(z*.45 - uT*1.4)*.5 + sin((x+z)*.9 + uT*1.8)*.22 + sin((x*1.7 - z*1.1) - uT*2.2)*.1;
+      vec2 d = p.xz - vec2(uM.x*1.4, -uM.y*2.5); h += sin(length(d)*4. - uT*7.)*exp(-dot(d,d)*.12)*.8;
+      p.y = h*.9 - 3.6;
+      float k = clamp(h*.55+.5, 0., 1.);
+      c = k < .5 ? mix(vec3(.01,.04,.22), vec3(.0,.45,.75), k*2.) : mix(vec3(.0,.45,.75), vec3(.95,.35,.75), (k-.5)*2.);
+      c += vec3(1.,.75,.5)*pow(k,6.)*.9;
+      s = .036 + .03*k; a = (.12 + .5*k*k) * smoothstep(-30., -6., z);`,
+      i => ({ p: [((i % NX) / NX - .5) * 34 + R(-.02, .02), 0, -34 + Math.floor(i / NX) / NZ * 46 + R(-.02, .02)], c: cor('#ffffff') }));
+    const laranja = ['#ffe29a', '#ff8a3d', '#ff3d8b', '#7a3dff'].map(cor);
+    pontos(26000, `p.xy += .03*vec2(sin(uT*1.7+aR.x*30.), cos(uT*1.3+aR.y*30.)); ${MOUSE} s = .05 + .06*pow(aR.z,3.); a = .42;`,
+      () => { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 2.7, x = Math.cos(a) * r, y = Math.sin(a) * r; return { p: [x, y + 2.3, -5], c: degrade(laranja, .5 - y / 5.4).multiplyScalar(y < -.3 && Math.floor(y * 3.2) % 2 ? .12 : .6) }; });
+    return { bloom: [.3, .4, .45], passo: t => { camera.position.set(Math.sin(t * .18) * .8, .2, 20 - 2.5 * Math.min(1, t / 14)); camera.lookAt(0, -.3, 0); } };
+  },
+  esfera() {
+    const E = pontos(110000, `
+      vec3 n = normalize(position);
+      float t = uT*.7;
+      float h = sin(n.x*3.1+t)*sin(n.y*2.7-t*1.2)*sin(n.z*3.3+t*.8) + .5*sin(n.x*6.+n.y*5.-t*2.)*sin(n.z*7.+t*1.5);
+      float nasce = smoothstep(0., 2.6, uT - aR.x*.7);
+      p = n * (3.15 + h*1.15) * mix(3.2 + aR.y*2., 1., nasce);
+      ${MOUSE}
+      float k = h*.6 + n.y*.35 + n.x*.15 + uT*.05;
+      c = .5 + .5*cos(6.283*(vec3(.0,.33,.62) + k*.75 + .15));
+      c *= .28 + .9*smoothstep(-.6,.9,h);
+      vec3 nv = normalize(normalMatrix*n); float borda = pow(1.-abs(nv.z), 2.);
+      s = .028 + .03*borda + .08*pow(aR.z,14.); a = .12 + .45*borda;`,
+      i => { const y = 1 - 2 * (i + .5) / 110000, r = Math.sqrt(1 - y * y), a = i * 2.39996323; return { p: [Math.cos(a) * r, y, Math.sin(a) * r], c: cor('#ffffff') }; });
+    pontos(3200, `float ang = position.y + uT*(.25+aR.x*.2); p = vec3(cos(ang)*position.x, position.z + .25*sin(ang*2.+aR.y*6.), sin(ang)*position.x); s = .03+.07*pow(aR.z,5.); a = .55;`,
+      () => ({ p: [R(4.3, 6.2), rnd() * 6.283, gauss() * .35], c: cor('#bfe6ff') }));
+    return { bloom: [.28, .35, .5], passo: t => { E.o.rotation.set(.25 * Math.sin(t * .2), t * .22, 0); } };
+  },
+  fogos() {
+    const B = 16, K = 1300, N = B * K, v = new Float32Array(N * 3), idade = new Float32Array(B).fill(99), dura = new Float32Array(B).fill(1);
+    const paletas = [['#ffd84d', '#ff5a3d'], ['#4df3ff', '#3d6bff'], ['#ff4fd8', '#9b4dff'], ['#7dffb0', '#1ec9a0'], ['#ffffff', '#ffc46b'], ['#ff3b5c', '#ffb03d']].map(p => p.map(cor));
+    const G = pontos(N, `s = cor.r+cor.g+cor.b > 0. ? .07 + .09*pow(aR.z,3.) : 0.; a = 1.;`, () => ({ p: [0, -99, 0], c: cor('#000000') }));
+    const base = new Float32Array(N * 3);
+    let prox = 0, vez = 0;
+    const estoura = (x, y) => {
+      const b = vez++ % B, pal = paletas[Math.floor(rnd() * paletas.length)], forca = R(3.6, 6.4), anel = rnd() < .28; idade[b] = 0; dura[b] = R(1.9, 2.7);
+      for (let i = b * K; i < (b + 1) * K; i++) {
+        const a = rnd() * 6.283, z = R(-1, 1), q = anel ? 1 : Math.sqrt(1 - z * z), m = forca * (anel ? R(.93, 1.03) : Math.pow(rnd(), .18));
+        v.set([Math.cos(a) * q * m, Math.sin(a) * q * m, anel ? z * .2 : z * m], 3 * i); G.pos.set([x, y, 0], 3 * i);
+        const c = pal[rnd() < .35 ? 1 : 0]; base.set([c.r, c.g, c.b], 3 * i);
+      }
+    };
+    canvas.addEventListener('pointerdown', () => estoura(uni.uM.value.x, uni.uM.value.y));
+    return {
+      bloom: [.5, .4, .2], rastro: .86,
+      passo: (t, dt) => {
+        if (t >= prox) { estoura(R(-2.6, 2.6), R(-2, 4.2)); if (rnd() < .4) estoura(R(-3, 3), R(-3, 3)); prox = t + R(.38, .7); }
+        const freio = Math.exp(-1.7 * dt);
+        for (let b = 0; b < B; b++) {
+          idade[b] += dt; const k = Math.max(0, 1 - idade[b] / dura[b]), luz = k * k * 1.25;
+          for (let i = b * K; i < (b + 1) * K; i++) {
+            const j = 3 * i; v[j] *= freio; v[j + 1] = v[j + 1] * freio - 1.7 * dt; v[j + 2] *= freio;
+            G.pos[j] += v[j] * dt; G.pos[j + 1] += v[j + 1] * dt; G.pos[j + 2] += v[j + 2] * dt;
+            const pisca = k < .45 && rnd() < .35 ? 0 : 1;
+            G.col[j] = base[j] * luz * pisca; G.col[j + 1] = base[j + 1] * luz * pisca; G.col[j + 2] = base[j + 2] * luz * pisca;
+          }
+        }
+        G.g.attributes.position.needsUpdate = true; G.g.attributes.cor.needsUpdate = true;
+      },
+    };
+  },
+  async areia() {
+    const img = new Image(); img.src = 'logo.png'; await img.decode();
+    const W = 420, H = Math.round(W * img.naturalHeight / img.naturalWidth), c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'); x.drawImage(img, 0, 0, W, H);
+    const d = x.getImageData(0, 0, W, H).data, cheios = [];
+    for (let y = 0; y < H; y++) for (let X = 0; X < W; X++) if (d[(y * W + X) * 4 + 3] > 140) cheios.push([(X / W - .5) * 6.6, -(y / H - .5) * 6.6 * H / W + 1]);
+    const tons = (CLARO ? ['#e0a43a', '#d96a2b', '#b83a4b', '#6d2a66'] : ['#fff1c9', '#ffc46b', '#ff7a45', '#e8447a']).map(cor), destino = new Float32Array(70000 * 3);
+    const g = pontos(70000, `
+      vec3 casa = position, chao = destino;
+      float ciclo = mod(uT, 8.), ini = 1.5 + (casa.y + 1.5)*.22 + aR.x*.5;
+      float tq = max(0., ciclo - ini), y = casa.y - 7.*tq*tq, caiu = clamp((casa.y - y)/max(.01, casa.y - chao.y), 0., 1.);
+      p = vec3(mix(casa.x, chao.x, caiu), max(y, chao.y), mix(casa.z, chao.z, caiu));
+      float volta = smoothstep(0.,1., clamp((ciclo - 5.4 - aR.y*.9)/1.5, 0., 1.));
+      vec3 arco = vec3(sin(aR.z*6.283), 0., cos(aR.z*6.283)) * sin(volta*3.14159) * 2.2;
+      p = mix(p, casa, volta) + arco;
+      p += .012*vec3(sin(uT*2.+aR.x*40.), cos(uT*1.7+aR.y*40.), 0.);
+      ${MOUSE}
+      s = .034 + .045*pow(aR.w,5.); a = .42;`,
+      i => {
+        const [px, py] = cheios[Math.floor(rnd() * cheios.length)], cx = gauss() * 1.9;
+        const alto = Math.max(0, 1.5 * Math.exp(-cx * cx / 4.5)); destino.set([cx, -5.6 + rnd() * alto, gauss() * .8], 3 * i);
+        return { p: [px + R(-.012, .012), py + R(-.012, .012), R(-.18, .18)], c: degrade(tons, (px + 3.3) / 6.6 * .6 + (2.6 - py) / 5 * .4 + gauss() * .05).multiplyScalar(CLARO ? 1.25 : .62) };
+      });
+    g.g.setAttribute('destino', new THREE.BufferAttribute(destino, 3));
+    g.o.material.vertexShader = 'attribute vec3 destino;\n' + g.o.material.vertexShader;
+    return { bloom: [.25, .3, .55], passo: () => { camera.position.set(0, 0, 20 * Math.max(1, .64 / camera.aspect)); } };
+  },
+};
+const T = await TIPOS[TIPO]();
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+if (T.rastro) composer.addPass(new AfterimagePass(T.rastro));
+const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), ...T.bloom); if (!CLARO) composer.addPass(bloom);
+composer.addPass(new OutputPass());
+function tamanho(w, h) {
+  const dpr = Math.min(devicePixelRatio || 1, 1.5);
+  renderer.setPixelRatio(dpr); renderer.setSize(w, h); composer.setPixelRatio(dpr); composer.setSize(w, h);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  uni.uPx.value = h * dpr / (2 * Math.tan(THREE.MathUtils.degToRad(20)));
+}
+let agora = 0;
+const anda = t => {
+  while (agora + 1 / 30 <= t + 1e-6) { agora += 1 / 30; uni.uT.value = agora; T.passo(agora, 1 / 30); if (T.rastro) composer.render(); }
+  uni.uT.value = agora; if (!T.rastro) T.passo(agora, 0);
+};
+{
+  tamanho(innerWidth, innerHeight); addEventListener('resize', () => tamanho(innerWidth, innerHeight));
+  const raio = new THREE.Raycaster(), plano = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), v = new THREE.Vector2();
+  const aponta = e => { v.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); raio.setFromCamera(v, camera); raio.ray.intersectPlane(plano, uni.uM.value); };
+  canvas.addEventListener('pointermove', aponta); canvas.addEventListener('pointerdown', aponta, true);
+  canvas.addEventListener('pointerleave', () => uni.uM.value.set(99, 99, 0));
+  canvas.addEventListener('pointerdown', () => uni.uBoom.value.set(uni.uM.value.x, uni.uM.value.y, uni.uT.value));
+  let antes = performance.now(), t = 0;
+  (function roda(n) { requestAnimationFrame(roda); t += Math.min(.1, Math.max(0, ((n || antes) - antes) / 1000)); antes = n || antes; anda(t); composer.render(); })();
+}
+</script>
+</body>
+</html>
