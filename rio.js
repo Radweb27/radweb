@@ -212,19 +212,35 @@ function criarRio(tela) {
       for (let i = 0; i < 96; i += 4) { gp.beginPath(); gp.arc(borda[i][0], borda[i][1], 1.7 * U, 0, 7); gp.fill(); }
       gp.globalAlpha = 1;
     }
-    const boca = [MX - Math.min(196 * U, MX - 38 * U), BY + sobeDesce - mix(-8, 58, sobe) * U];
-    if (p >= .37) { const fim = [mix(cx, boca[0], sobe), mix(cy, boca[1], sobe)]; gp.lineWidth = 1.1 * U; gp.beginPath(); gp.moveTo(...mao); gp.quadraticCurveTo((mao[0] + fim[0]) / 2, (mao[1] + fim[1]) / 2 + 22 * U * (1 - sobe), ...fim); gp.stroke(); }
+    const boca = [MX - Math.min(170 * U, MX - 66 * U), BY + sobeDesce - mix(-8, 28, sobe) * U];
+    const ponta = [mix(cx, boca[0], sobe), mix(cy, boca[1], sobe)];
+    const frente = mao[0] < mao2[0] ? mao : mao2, tras = frente === mao ? mao2 : mao;
+    if (p >= .37) {
+      const fim = sobe > 0 ? empurra(ponta) : ponta, da = sobe > 0 ? frente : mao;
+      gp.lineWidth = 1.2 * U; gp.beginPath(); gp.moveTo(...da); gp.quadraticCurveTo((da[0] + fim[0]) / 2, (da[1] + fim[1]) / 2 + mix(22, 3, sobe) * U, ...fim); gp.stroke();
+      if (sobe > 0) { gp.beginPath(); gp.moveTo(...frente); gp.lineTo(...tras); gp.quadraticCurveTo(tras[0] + 16 * U, tras[1] + 24 * U, tras[0] + 3 * U, BY + sobeDesce - 6 * U); gp.stroke(); }
+    }
     if (sobe > 0) {
       gp.globalAlpha = sobe;
-      const saco = (a, u) => empurra([boca[0] + a * 40 * U * Math.pow(Math.sin(u * 2.35), .85), boca[1] + u * (64 + 20 * Math.cos(a * 1.42)) * U]);
+      const giro = .1 * Math.sin(t * 1.7), dx = ponta[0] - frente[0], dy = ponta[1] - frente[1], dm = Math.hypot(dx, dy) || 1;
+      const ex = dx / dm * Math.cos(giro) - dy / dm * Math.sin(giro), ey = dx / dm * Math.sin(giro) + dy / dm * Math.cos(giro), L = 92 * U;
+      const saco = (a, u) => {
+        const s = u * (64 + 20 * Math.cos(a * 1.42)) / 84;
+        const tx = ex * .6 * (1 - 1.6 * s), ty = ey * .6 * (1 - 1.6 * s) + 1.44 * Math.pow(s, .6), tm = Math.hypot(tx, ty) || 1;
+        const lado = (a * 42 * Math.pow(Math.sin(u * 2.35), .85) * (1 + .1 * Math.sin(t * 4.5 + u * 8 + a * 3)) + Math.sin(t * 2.4 - u * 3.2) * 7 * u) * U;
+        return empurra([ponta[0] + L * ex * .6 * (s - .8 * s * s) - ty / tm * lado, ponta[1] + L * (ey * .6 * (s - .8 * s * s) + .9 * Math.pow(s, 1.6)) + tx / tm * lado]);
+      };
       const fio = (a) => Array.from({ length: 14 }, (_, k) => saco(a, k / 13)), volta = (u) => Array.from({ length: 25 }, (_, i) => saco(i / 12 - 1, u));
       gp.lineWidth = .7 * U;
       for (let i = -6; i <= 6; i++) linha(fio(i / 6));
       for (const u of [.24, .38, .52, .66, .8, .91]) linha(volta(u));
       gp.lineWidth = 1.6 * U; linha(fio(-1)); linha(fio(1)); gp.lineWidth = 1.8 * U; linha(volta(1));
       for (let i = 0; i <= 12; i++) { const q = saco(i / 6 - 1, 1); gp.beginPath(); gp.arc(q[0], q[1] + (i % 2) * 1.6 * U, 1.9 * U, 0, 7); gp.fill(); }
-      [[-15, 43, .2], [10, 35, -.5], [0, 54, .05], [17, 49, 2.9], [-8, 29, 3.4], [-20, 53, -.2], [4, 45, 3.1]].forEach(([x, y, a], i) => { const q = saco(0, y / 68); peixe(q[0] + x * U, q[1], 1.1 * U, a + Math.sin(t * 9 + i) * .25, t + i); });
-      for (let i = 0; i < 14; i++) { const f = (t * .9 + i * .173) % 1; gp.beginPath(); gp.arc(boca[0] + (i % 7 - 3) * 8 * U, boca[1] + (84 + f * 26) * U, 1.3 * U * (1 - f), 0, 7); gp.fill(); }
+      [[-.34, .56, .2], [.24, .46, -.5], [.02, .72, .05], [.42, .66, 2.9], [-.2, .38, 3.4], [-.46, .74, -.2], [.1, .6, 3.1]].forEach(([a, u, ang], i) => { const q = saco(a, u); peixe(q[0], q[1], 1.1 * U, ang + Math.sin(t * 9 + i) * .25, t + i); });
+      for (let i = 0; i < 14; i++) { const f = (t * .9 + i * .173) % 1, q = saco((i % 7 - 3) / 3.4, .96); gp.beginPath(); gp.arc(q[0], q[1] + f * 22 * U, 1.3 * U * (1 - f), 0, 7); gp.fill(); }
+      const agr = BY + sobeDesce + 24 * U, some = gp.createLinearGradient(0, agr, 0, agr + 14 * U);
+      some.addColorStop(0, 'rgba(0,0,0,0)'); some.addColorStop(1, 'rgba(0,0,0,.6)');
+      gp.save(); gp.globalCompositeOperation = 'destination-out'; gp.globalAlpha = 1; gp.fillStyle = some; gp.fillRect(ponta[0] - 90 * U, agr, 150 * U, 120 * U); gp.restore();
       gp.globalAlpha = 1;
     }
     for (let i = 0; i < 2; i++) {
@@ -239,16 +255,9 @@ function criarRio(tela) {
       const desvio = (Math.sin(dy / U * .13 + t * 2.1) * (1.5 + dy * .06) + Math.sin(dy / U * .41 - t * 3.2) * 2.5) * D;
       g.drawImage(semRede, 0, Math.round(sy * D), peca.width, Math.ceil(3 * D), desvio, Math.round((linhaAgua + dy) * D), peca.width, Math.ceil(3 * D));
     }
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.drawImage(peca, 0, 0); g.setTransform(D, 0, 0, D, 0, 0);
-    g.fillStyle = 'rgba(64,26,18,.86)'; g.beginPath();
-    const margemX = 112 * U, marola = i => { const x = MX - margemX + i / 40 * margemX * 2; return [x, BY + sobeDesce + (x - MX) * Math.tan(rola) + (5 + 2.6 * Math.sin(x / (13 * U) + t * 3.1) + 1.3 * Math.sin(x / (6 * U) - t * 4)) * U + (1 - Math.sin(i / 40 * Math.PI)) * 2 * U]; };
-    for (let i = 0; i <= 40; i++) i ? g.lineTo(...marola(i)) : g.moveTo(...marola(i));
-    for (let i = 40; i >= 0; i--) { const [x, y] = marola(i); g.lineTo(x, y + 9 * Math.sin(i / 40 * Math.PI) * U); }
-    g.fill();
-    g.strokeStyle = 'rgba(255,190,130,.6)'; g.lineWidth = 1.1; g.beginPath();
-    for (let i = 4; i <= 36; i++) i > 4 ? g.lineTo(...marola(i)) : g.moveTo(...marola(i));
-    g.stroke();
+    g.setTransform(D, 0, 0, D, 0, 0); g.globalAlpha = 1;
     const anel = (x, y, idade, forca) => { for (let k = 0; k < 3; k++) { const a = idade - k * .22; if (a <= 0 || a > 1.5) continue; g.strokeStyle = `rgba(255,214,165,${(1 - a / 1.5) * .6 * forca})`; g.lineWidth = 1.3; g.beginPath(); g.ellipse(x, y, (12 + a * 95) * U, (3 + a * 21) * U, 0, 0, 7); g.stroke(); } };
+    if (sobe > .3) for (let k = 0; k < 2; k++) anel(boca[0] - 3 * U, BY + sobeDesce + 30 * U, (t * .6 + k * .75) % 1.5 + .05, .7 * sobe);
     if (p > .76 && p < .97) {
       const id = (p - .76) * 7; anel(agua[0], agua[1] + 4 * U, id, 1);
       const sobeGota = Math.sin(Math.min(1, id / .8) * Math.PI);
@@ -257,6 +266,15 @@ function criarRio(tela) {
     }
     toques = toques.filter(q => t - q[2] < 2);
     for (const q of toques) anel(q[0], q[1], t - q[2], 1);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(peca, 0, 0); g.setTransform(D, 0, 0, D, 0, 0);
+    g.fillStyle = 'rgba(64,26,18,.86)'; g.beginPath();
+    const margemX = 112 * U, marola = i => { const x = MX - margemX + i / 40 * margemX * 2; return [x, BY + sobeDesce + (x - MX) * Math.tan(rola) + (5 + 2.6 * Math.sin(x / (13 * U) + t * 3.1) + 1.3 * Math.sin(x / (6 * U) - t * 4)) * U + (1 - Math.sin(i / 40 * Math.PI)) * 2 * U]; };
+    for (let i = 0; i <= 40; i++) i ? g.lineTo(...marola(i)) : g.moveTo(...marola(i));
+    for (let i = 40; i >= 0; i--) { const [x, y] = marola(i); g.lineTo(x, y + 9 * Math.sin(i / 40 * Math.PI) * U); }
+    g.fill();
+    g.strokeStyle = 'rgba(255,190,130,.6)'; g.lineWidth = 1.1; g.beginPath();
+    for (let i = 4; i <= 36; i++) i > 4 ? g.lineTo(...marola(i)) : g.moveTo(...marola(i));
+    g.stroke();
   }
   function amostra(N, n0, grava, altoMundo) {
     const d = gp.getImageData(0, 0, peca.width, peca.height).data, cheios = [], esc = altoMundo / H;
@@ -271,5 +289,5 @@ function criarRio(tela) {
     }
   }
   ajusta();
-  return { ajusta, desenha, amostra, toque: (x, y, t) => { if (y > HZ) toques.push([x, y, t]); } };
+  return { ajusta, desenha, amostra, toque: (x, y, t) => { if (y > HZ && gp.getImageData(x * D, y * D, 1, 1).data[3] < 90) toques.push([x, y, t]); } };
 }
